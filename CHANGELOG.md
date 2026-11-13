@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `impl sqlx::Acquire for &Pool<DB>`, so `SQLx` APIs generic over `Acquire` – `sqlx::migrate::Migrator::run` among them – accept an instrumented pool. Acquisition goes through `Pool::acquire` and records `db.client.connection.wait_time`, `pending_requests` and `timeouts`; `acquire` returns the new `AcquiredConnection`, which dereferences to the backend connection and records `use_time` when dropped. `begin` returns a plain `sqlx::Transaction` and records no `use_time`. Queries run through either are not instrumented.
+- `Pool::inner()`, the wrapped `sqlx::Pool`, for APIs that accept nothing else, such as `sqlx::postgres::PgListener::connect_with`. Work done through it is not instrumented.
+
 ### Fixed
 
 - `QueryTextMode::Obfuscated` no longer leaks string-literal content into `db.query.text`. The obfuscator applied one set of lexical rules to all three backends, so wherever those rules differed from the backend's it lost track of where a literal ended and emitted the rest of the statement – literal values included – as structure. `'c:\'` (a complete literal on PostgreSQL and SQLite), an apostrophe in a MySQL `#` comment or a SQLite `[don't]` identifier, MySQL `"…"` strings, MySQL `/*! … */` bodies, `a--'x'` on MySQL, nested PostgreSQL comments, and `$` inside PostgreSQL identifiers all triggered it. Obfuscation and whitespace compaction now share one lexer that follows the rules of the backend in use. Numeric literals with digit separators or binary/octal prefixes (`1_000`, `0b1010`, `0o17`) are redacted whole instead of leaving digits behind ([#49](https://github.com/chmodas/sqlx-otel/pull/49)).

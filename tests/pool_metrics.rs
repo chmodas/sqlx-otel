@@ -1195,7 +1195,8 @@ async fn inner_pool_is_not_instrumented() {
         .unwrap();
     assert_eq!(row.0, 0);
     // `histogram_count` drained the exporters: any span now came from the query above.
-    assert!(tel.spans().is_empty());
+    let spans = tel.spans();
+    assert_eq!(spans.len(), 0, "no span expected, got {spans:?}");
     assert_eq!(
         histogram_count(&tel, "db.client.connection.wait_time"),
         waits_before
